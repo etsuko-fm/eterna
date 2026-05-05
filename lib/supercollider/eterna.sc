@@ -35,7 +35,8 @@ Engine_Eterna : CroneEngine {
     // Map echo names to corresponding SynthDef
     var echoMap = (
       MIST: "MistEcho",
-      DUB: "DubEcho"
+      DUB: "DubEcho",
+      VERB: "dVerb"
     );
     var currentEcho;
 
