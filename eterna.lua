@@ -1,5 +1,5 @@
 -- eterna
--- 1.0.0 @etsuko.fm
+-- 1.0.1 @etsuko.fm
 -- E1: scroll pages
 --
 -- Other controls, see footer:
@@ -142,19 +142,17 @@ function amp_to_log(amp)
   return (db - floor) / -floor -- normalize to 0..1
 end
 
-function activate_grid(port)
-  print("ACTIVATING...")
-  if port and port.device then
+function activate_grid(g)
+  if g and g.device then
     print("connected to grid")
-    print("ACTIVATED")
-    grid_conn:init(port, current_page_index)
+    grid_conn:init(g, current_page_index)
   end
 end
 
 function grid.add(device)
   print('new grid found')
-  grid_device = grid.connect()
-  activate_grid(grid_device)
+  g = grid.connect()
+  activate_grid(g)
 end
 
 function grid.remove(device)

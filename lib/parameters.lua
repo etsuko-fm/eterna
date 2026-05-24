@@ -24,7 +24,7 @@ local function get_id(component, param)
 end
 
 -- VERSIONING
-local VERSION_STRING = "1.0.0"
+local VERSION_STRING = "1.0.1"
 ID_VERSION = get_id(META, "version")
 
 -- PAGE SYSTEM
@@ -546,7 +546,7 @@ params:add_option(ID_LPF_WET, "dry/wet", DRY_WET_TYPES, 1)
 params:add_control(ID_LPF_BASE_FREQ, "frequency", controlspec_filter_freq)
 
 params:add_binary(ID_LPF_LFO_ENABLED, "LFO enabled", "toggle")
-params:hide(ID_LPF_LFO_ENABLED) -- from v1.0.0 this is controlled by ID_LPF_LFO_RANGE > 0
+params:hide(ID_LPF_LFO_ENABLED) -- from v1.0.1 this is controlled by ID_LPF_LFO_RANGE > 0
 
 params:add_control(ID_LPF_LFO_RANGE, "LFO range", controlspec_lfo_range)
 params:add_option(ID_LPF_LFO_SHAPE, "LFO shape", LPF_LFO_SHAPES, 1)
@@ -563,7 +563,7 @@ params:add_option(ID_HPF_WET, "dry/wet", DRY_WET_TYPES, 1)
 params:add_control(ID_HPF_BASE_FREQ, "frequency", controlspec_filter_freq)
 
 params:add_binary(ID_HPF_LFO_ENABLED, "LFO enabled", "toggle")
-params:hide(ID_HPF_LFO_ENABLED) -- from v1.0.0 this is controlled by ID_HPF_LFO_RANGE > 0
+params:hide(ID_HPF_LFO_ENABLED) -- from v1.0.1 this is controlled by ID_HPF_LFO_RANGE > 0
 
 params:add_control(ID_HPF_LFO_RANGE, "LFO range", controlspec_lfo_range)
 params:add_option(ID_HPF_LFO_SHAPE, "LFO shape", HPF_LFO_SHAPES, 1)

@@ -19,14 +19,6 @@ local transport_led = { x = 16, y = 8 }
 -- TODO: would be fine to write the grid refresh logic with a clock in this module instead;
 -- activate it when self.active == true
 
-grid.key = function(x, y, z)
-    if z == 1 then
-        grid_conn:key_press(x, y)
-    else
-        grid_conn:key_release(x, y)
-    end
-end
-
 function grid_conn:modify_sequence(step, voice)
     -- use Y1-6 to modify sequence
     local on = params:get(STEPS[voice][step]) > 0
@@ -61,6 +53,7 @@ local function update_loop_range_params(loop_start, loop_end)
 end
 
 function grid_conn:key_press(x, y)
+    if not self.active then return end
     -- wake screen if any grid button is touched
     screen.ping()
     if x <= NUM_PAGES and y == PAGE_ROW then
@@ -94,6 +87,7 @@ function grid_conn:key_press(x, y)
 end
 
 function grid_conn:key_release(x, y)
+    if not self.active then return end
     if y == LOOP_ROW then
         -- update key combo
         self.loop_key_combo:release(x)
@@ -197,7 +191,7 @@ function grid_conn:led(x, y, val)
     self.grid_state[x][y] = level
 
     -- set actual led on grid
-    self.device:led(x, y, level)
+    self.g:led(x, y, level)
 
     -- mark for device refresh; refresh call responsibility of the caller
     self.changed = true
@@ -225,7 +219,7 @@ function grid_conn:refresh()
     -- updated the physical lights
     if not self.active then return end
     if self.changed then
-        self.device:refresh()
+        self.g:refresh()
         self.changed = false
     end
 end
@@ -248,7 +242,7 @@ function grid_conn:set_transport(state)
     end
 end
 
-function grid_conn:init(device, current_page_id)
+function grid_conn:init(g, current_page_id)
     self.transport_lfo = _lfos:add {
         shape = 'up',     -- shape
         min = 2,          -- min
@@ -267,11 +261,9 @@ function grid_conn:init(device, current_page_id)
     self.transport_lfo:start()
     populate_grid_state()
     self.is_playing = false
-    self.active = true
-    self.device = device
     self:reset_page_leds()
-    self.device:led(current_page_id, PAGE_ROW, MIDPLUS)
-    device:refresh()
+    g:led(current_page_id, PAGE_ROW, MIDPLUS)
+    g:refresh()
     page_sequencer:display_active_sequence()
     self:set_current_step(1)
     self.refresh_clock = clock.run(
@@ -282,6 +274,17 @@ function grid_conn:init(device, current_page_id)
             end
         end
     )
+
+    g.key = function(x, y, z)
+        if z == 1 then
+            grid_conn:key_press(x, y)
+        else
+            grid_conn:key_release(x, y)
+        end
+    end
+
+    self.active = true
+    self.g = g
     print('grid connection init done')
 end
 
