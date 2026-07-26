@@ -3,7 +3,7 @@
 
 Eterna is a 6-voice sampler and sequencer for creating rhythmic textures and patterns from a single audio file. 
 
-<iframe width="560" height="315" src="https://www.youtube.com/embed/Mj2-zk-1z2U?si=WQSM1_cYENLQtcVr" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+https://www.youtube.com/watch?v=Mj2-zk-1z2U&list=RDMj2-zk-1z2U&start_radio=1&pp=ygUNZXRlcm5hIGV0c3Vrb6AHAQ%3D%3D
 
 ## Requirements
 
