@@ -24,7 +24,7 @@ local function get_id(component, param)
 end
 
 -- VERSIONING
-local VERSION_STRING = "1.0.1"
+local VERSION_STRING = "1.0.2"
 ID_VERSION = get_id(META, "version")
 
 -- PAGE SYSTEM

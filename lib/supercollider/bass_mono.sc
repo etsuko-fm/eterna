@@ -1,8 +1,7 @@
 BassMono {
 	*initClass {
 		StartUp.add {
-			var s = Server.default;
-			s.waitForBoot {
+			CroneDefs.add(
 				SynthDef("BassMono", {
 					arg in, out, freq=100.0;
 					var input = In.ar(in, 2);
@@ -24,8 +23,8 @@ BassMono {
 							HPF.ar(HPF.ar(input[1], lagFreq), lagFreq),
 					];
 					Out.ar(out, signal);
-				}).add;
-			}
+				})
+			)
 		}
 	}
 }

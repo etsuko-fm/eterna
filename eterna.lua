@@ -1,5 +1,5 @@
 -- eterna
--- 1.0.1 @etsuko.fm
+-- 1.0.2 @etsuko.fm
 -- E1: scroll pages
 --
 -- Other controls, see footer:

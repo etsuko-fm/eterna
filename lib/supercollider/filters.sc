@@ -2,7 +2,7 @@ ESVF {
 	*initClass {
 		StartUp.add {
 			var s = Server.default;
-			s.waitForBoot {
+			CroneDefs.add(
 				SynthDef("ESVF", {
 					arg in, out, freq=2500.0, res = 0.2, dry=0.0, filter_type=0;
 					var input = In.ar(in, 2);
@@ -26,8 +26,8 @@ ESVF {
 					var wetSig = filtered * (1-dry);
 					var mix = drySig + wetSig;
 					Out.ar(out, mix);
-				}).add;
-			}
+				})
+			)
 		}
 	}
 }

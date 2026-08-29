@@ -3,7 +3,7 @@ Voice {
 	*initClass {
 		StartUp.add {
 			var s = Server.default;
-			s.waitForBoot {
+			CroneDefs.add(
 				SynthDef("SampleVoice", {
 					arg out, 
 					drive = 0, // drive in dB, think of it as gain, except it's limited using tanh
@@ -104,14 +104,14 @@ Voice {
 					playback = LPF.ar(playback, 10000, level);
 					
 					// Amplitude analysis
-					amp =  Amplitude.kr(Mix.kr(playback), 0, 0.2);
+					amp =  Amplitude.kr(Mix.ar(playback), 0, 0.2);
 					Out.kr(ampBus, amp);
 					Out.kr(envBus, Select.kr(intVoiceId, [percEnv1, percEnv2]));
 					
 					// Final out
 					Out.ar(out, playback);
-				}).add;
-			}
+				})
+			)
 		}
 	}
 }

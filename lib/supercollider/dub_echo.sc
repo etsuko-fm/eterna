@@ -2,7 +2,7 @@ DubEcho {
 	*initClass {
 		StartUp.add {
 			var s = Server.default;
-			s.waitForBoot {
+			CroneDefs.add(
 				SynthDef("DubEcho", {
 					arg in, out, wet=0.5, feedback=0.8, time=0.1;
 					var input = In.ar(in, 2);
@@ -47,8 +47,8 @@ DubEcho {
                     output = input + (delX * wet); // wet/dry mix
 
 					Out.ar(out, output);
-				}).add;
-			}
+				})
+            )
 		}
 	}   
 }

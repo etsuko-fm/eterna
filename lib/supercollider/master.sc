@@ -1,8 +1,7 @@
 Master {
 	*initClass {
 		StartUp.add {
-			var s = Server.default;
-			s.waitForBoot {
+			CroneDefs.add(
 				SynthDef("Master", {
 					arg in, out, 
 					preControlBusL, preControlBusR, 
@@ -49,8 +48,8 @@ Master {
 					Out.kr(masterOutControlBusL, masterOutAmp[0]);
 					Out.kr(masterOutControlBusR, masterOutAmp[1]);
 
-				}).add;
-			}
+				})
+			)
 		}
 	}
 }
