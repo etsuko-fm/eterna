@@ -56,7 +56,7 @@ function grid_conn:key_press(x, y)
     if not self.active then return end
     -- wake screen if any grid button is touched
     screen.ping()
-    if x <= NUM_PAGES and y == PAGE_ROW then
+    if x <= navigation.count() and y == PAGE_ROW then
         -- browse page on norns screen
         self:select_page(x)
     elseif y == LOOP_ROW then
@@ -112,9 +112,9 @@ end
 
 function grid_conn:select_page(x)
     -- x: index of page, 1-based
-    if x <= NUM_PAGES then
+    if x <= navigation.count() then
         self:reset_page_leds()
-        switch_page(x)
+        navigation.switch_page(x)
         self:led(x, PAGE_ROW, MIDPLUS)
     end
 end

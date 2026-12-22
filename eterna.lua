@@ -22,6 +22,7 @@ misc_util = include(from_root("lib/util/misc"))
 sequence_util = include(from_root("lib/util/sequence"))
 graphic_util = include(from_root("lib/util/graphic"))
 envelope_util = include(from_root("lib/util/envelope"))
+navigation = include(from_root("lib/navigation"))  -- global, include only once
 
 engine_lib = include(from_root("lib/eterna_engine"))
 
@@ -77,43 +78,8 @@ local pages = {
   page_master,
 }
 
-NUM_PAGES = #pages
+navigation.init(pages)
 
-amp_historyL = {}
-amp_historyR = {}
-
-local current_page_index = 1
-local current_page = pages[current_page_index]
-
-header:set("num_pages", #pages)
-header:set("current_page", current_page_index)
-
-function switch_page(new_index)
-  if new_index ~= current_page_index and pages[new_index] then
-    current_page:exit()
-    current_page_index = new_index
-    current_page = pages[current_page_index]
-    current_page:enter()
-    current_page.graphic.changed = true
-    params:set(ID_CURRENT_PAGE, current_page.name)
-    header.current_page = current_page_index
-    if grid_conn.active then
-      grid_conn:set_current_page(new_index)
-    end
-  end
-end
-
-local function page_forward()
-  if current_page_index < #pages then
-    switch_page(current_page_index + 1)
-  end
-end
-
-local function page_backward()
-  if current_page_index > 1 then
-    switch_page(current_page_index - 1)
-  end
-end
 
 function engine_lib.on_amp_history(left, right)
   page_master.amp_history[1] = left
@@ -145,7 +111,7 @@ end
 function activate_grid(g)
   if g and g.device then
     print("connected to grid")
-    grid_conn:init(g, current_page_index)
+    grid_conn:init(g, navigation.index())
   end
 end
 
@@ -164,7 +130,7 @@ end
 osc.event = function(path, args, from)
   if path == "/page" then
     local index = tonumber(args[1])
-    switch_page(index)
+    navigation.switch_page(index)
     print('OSC /page: switched to page '..index.." ("..pages[index].name..")")
   elseif path == "/transport" then
     local state = tonumber(args[1])
@@ -245,13 +211,13 @@ end
 
 engine_lib.on_pong = function()
   print("connection verified")
-  current_page:enter()
+  navigation.current():enter()
   draw_frame = true
 end
 
 params.action_read = function(filename, silent, number)
   -- switch to first page after loading a pset
-  switch_page(1)
+  navigation.switch_page(1)
 
   -- compatibility between v0 and v1
   if get_pset_major_version() == 0 then
@@ -273,55 +239,43 @@ end
 
 function key(n, z)
   -- K1/K2/K3 controls whatever is assigned to them on the current page
-  if n == 1 and z == 0 and current_page.k1_off then current_page.k1_off() end
-  if n == 1 and z == 1 and current_page.k1_on then current_page.k1_on() end
+  if n == 1 and z == 0 and navigation.current().k1_off then navigation.current().k1_off() end
+  if n == 1 and z == 1 and navigation.current().k1_on then navigation.current().k1_on() end
 
-  if n == 2 and z == 0 and current_page.k2_off then
-    current_page.k2_off()
-    current_page.footer:set("active_knob", "k2")
+  if n == 2 and z == 0 and navigation.current().k2_off then
+    navigation.current().k2_off()
+    navigation.current().footer:set("active_knob", "k2")
   end
-  if n == 2 and z == 1 and current_page.k2_on then
-    current_page.k2_on()
-    current_page.footer:set("active_knob", "k2")
+  if n == 2 and z == 1 and navigation.current().k2_on then
+    navigation.current().k2_on()
+    navigation.current().footer:set("active_knob", "k2")
   end
-  if n == 3 and z == 0 and current_page.k3_off then
-    current_page.k3_off()
-    current_page.footer:set("active_knob", "k3")
+  if n == 3 and z == 0 and navigation.current().k3_off then
+    navigation.current().k3_off()
+    navigation.current().footer:set("active_knob", "k3")
   end
-  if n == 3 and z == 1 and current_page.k3_on then
-    current_page.k3_on()
-    current_page.footer:set("active_knob", "k3")
+  if n == 3 and z == 1 and navigation.current().k3_on then
+    navigation.current().k3_on()
+    navigation.current().footer:set("active_knob", "k3")
   end
 end
-
-local counter = 0
 
 function enc(n, d)
   -- E1 cycles pages
   if n == 1 then
-    counter = 0 -- reset
-    if (current_page_index < #pages and d > 0) or current_page_index > 1 and d < 0 then
-      header:set("enc1n", header.enc1n + d)
-    end
-
-    if header.enc1n > 3 then
-      page_forward()
-      header:set("enc1n", 0)
-    elseif header.enc1n < -3 then
-      page_backward()
-      header:set("enc1n", 0)
-    end
+    page_indicator_counter = 0 -- restart idle timeout
+    navigation.handle_e1(d)
   end
 
   -- E2/E3 controls whatever is assigned to them on the current page
-  if n == 2 and current_page.e2 then
-    current_page.e2(d)
-    current_page.footer:set("active_knob", "e2")
+  if n == 2 and navigation.current().e2 then
+    navigation.current().e2(d)
+    navigation.current().footer:set("active_knob", "e2")
   end
 
-  if n == 3 and current_page.e3 then
-    current_page.e3(d)
-    current_page.footer:set("active_knob", "e3")
+  if n == 3 and navigation.current().e3 then
+    navigation.current().e3(d)
+    navigation.current().footer:set("active_knob", "e3")
   end
 end
 
@@ -355,11 +309,7 @@ function refresh(force)
 end
 
 function render_frame(force)
-  if header.enc1n ~= 0 and counter > 90 then
-    header:set("enc1n", 0)
-    counter = 0
-  end
-  current_page:render(force)
+  navigation.current():render(force)
   -- once render has finished, ready to render again
   draw_frame = true
 end
@@ -383,5 +333,5 @@ end
 
 function cleanup()
   metro.free_all()
-  current_page:exit()
+  navigation.current():exit()
 end
