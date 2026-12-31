@@ -1,5 +1,5 @@
 -- eterna
--- 1.0.2 @etsuko.fm
+-- 1.1.0 @etsuko.fm
 -- E1: scroll pages
 --
 -- Other controls, see footer:
@@ -27,6 +27,7 @@ navigation = include(from_root("lib/navigation"))  -- global, include only once
 engine_lib = include(from_root("lib/eterna_engine"))
 
 include(from_root("lib/parameters"))
+local legacy_params = include(from_root("lib/parameters/legacy"))
 grid_conn = include(from_root("lib/grid"))
 
 
@@ -156,6 +157,9 @@ end
 
 
 function init()
+  -- Keep midi mappings from v1.0.2 and older; param ids were shortened in v1.1.0
+  legacy_params.migrate_midi_map()
+
   -- Encoder sensitivity
   norns.enc.sens(1, 1)
   grid_port = grid.connect()
