@@ -26,6 +26,8 @@ navigation = include(from_root("lib/navigation"))  -- global, include only once
 
 engine_lib = include(from_root("lib/eterna_engine"))
 
+live_input = include(from_root("lib/live_input")) -- global, include only once
+
 include(from_root("lib/parameters"))
 local legacy_params = include(from_root("lib/parameters/legacy"))
 grid_conn = include(from_root("lib/grid"))
@@ -191,6 +193,10 @@ function init()
   for _, page in ipairs(pages) do
     page:initialize()
   end
+
+  -- Params may enable live input, so its buffers should be allocated before params:bang()
+  engine_lib.live_allocate()
+  live_input.init(function() return page_sequencer:is_running() end)
 
   params:bang()
 

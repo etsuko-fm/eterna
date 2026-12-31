@@ -7,6 +7,8 @@ Eterna.master_out_min   = -60
 Eterna.master_out_max   = 0
 Eterna.env_time_min     = 0.0015
 Eterna.env_time_max     = 5
+-- size of buffers for live input, in seconds; 64 seconds fits 8 bars down to 30 bpm
+Eterna.live_max_length  = 64
 
 local engine_prefix     = "eterna_engine_"
 
@@ -565,6 +567,36 @@ function Eterna.get_waveform(buffer, num_samples)
     engine.get_waveform(lua_to_sc[buffer], num_samples)
 end
 
+-- Live input
+function Eterna.live_allocate()
+    -- allocates buffers; call once during init, before using live input
+    engine.live_allocate(Eterna.live_max_length)
+end
+
+function Eterna.live_channels(n)
+    -- lets all voices play live input in mono (1) or stereo (2), or the loaded file (0);
+    -- also starts/pauses recording
+    engine.live_channels(n)
+end
+
+function Eterna.live_freeze(frozen)
+    -- stops or resumes recording, at the next slice boundary
+    engine.live_freeze(frozen and 1 or 0)
+end
+
+function Eterna.live_length(seconds)
+    engine.live_length(seconds)
+end
+
+function Eterna.live_num_slices(n)
+    engine.live_num_slices(n)
+end
+
+function Eterna.live_sync(seconds)
+    -- moves write head to given position
+    engine.live_sync(seconds)
+end
+
 function Eterna.request_amp_history()
     -- Upon receiving this command, the engine sends back an OSC message
     -- to /amp_history
@@ -739,6 +771,10 @@ function Eterna.osc_event(path, args, from)
         channel, waveform = Eterna.process_waveform(args)
         Eterna.on_waveform(waveform, channel)
         --
+    elseif path == "/live_peak" then
+        -- column is zero-based in supercollider
+        Eterna.on_live_peak(args[1] + 1, args[2], args[3])
+        --
     elseif path == "/duration" then
         local duration = tonumber(args[1])
         Eterna.on_duration(duration)
@@ -782,6 +818,8 @@ function Eterna.on_normalize(voice) end
 function Eterna.on_duration(duration) end
 
 function Eterna.on_waveform(waveform, channel) end
+
+function Eterna.on_live_peak(column, left, right) end
 
 function Eterna.on_file_load_success(path, channel, buffer) end
 

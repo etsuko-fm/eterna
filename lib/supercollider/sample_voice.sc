@@ -17,6 +17,8 @@ Voice {
 					pan=0.0, // panning (-1 to 1)
 					lpg_freq=20000, res=0.0,  // filter frequency and resonance, if LPG is enabled
 					ampBus, envBus, // index of control buses that report amp and env levels
+					live=0, // 1 if the buffer is being recorded to by LiveRecorder
+					liveStateBus, // control bus with state of LiveRecorder
 					level=1.0; // final output level 
 					 
 					// we toggle internally between two voices to prevent clicking; this is xfade time between them
@@ -35,6 +37,15 @@ Voice {
 					);
 					var playback; // xfaded voice (between playback1 and playback2)
 
+					// If live input is currently being recorded to the requested slice, play the previous
+					// slice instead, to prevent the playback position from crossing the write head.
+					var writeStart = In.kr(liveStateBus, 3)[0];
+					var sliceFrames = In.kr(liveStateBus, 3)[1];
+					var liveFrames = In.kr(liveStateBus, 3)[2];
+					var isWriting = (live > 0) * (writeStart >= 0) * ((start - writeStart).abs < (sliceFrames / 2));
+					var isFirstSlice = start < (sliceFrames / 2);
+					var shift = isWriting * ((isFirstSlice * liveFrames) - sliceFrames);
+
 					var intVoiceId = ToggleFF.kr(t_trig); // toggles each time voice is triggered
 					
 					// Split the incoming trigger into separate triggers for internal voice 1 and 2
@@ -45,14 +56,19 @@ Voice {
 					 When the voice is triggered, we need to capture the configured 
 					 start and end position of that moment, so a ramp can be constructed for playback. 
 					*/
-					var start1 = Latch.kr(start, t_1); // start/end are in samples
-					var start2 = Latch.kr(start, t_2);
-					var end1 = Latch.kr(end, t_1);
-					var end2 = Latch.kr(end, t_2);
+					var start1 = Latch.kr(start + shift, t_1); // start/end are in samples
+					var start2 = Latch.kr(start + shift, t_2);
+					var end1 = Latch.kr(end + shift, t_1);
+					var end2 = Latch.kr(end + shift, t_2);
+
+					// Same goes for the buffer, so a note that's already playing isn't cut off when
+					// switching between sample and live input. Impulse sets it when voice is created.
+					var bufnum1 = Latch.kr(bufnum, t_1 + Impulse.kr(0));
+					var bufnum2 = Latch.kr(bufnum, t_2 + Impulse.kr(0));
 
  					// Duration of selected section of buffer, in seconds
-					var duration1 = (end1 - start1).abs / BufSampleRate.kr(bufnum) / rate.abs;
-					var duration2 = (end2 - start2).abs / BufSampleRate.kr(bufnum) / rate.abs;
+					var duration1 = (end1 - start1).abs / BufSampleRate.kr(bufnum1) / rate.abs;
+					var duration2 = (end2 - start2).abs / BufSampleRate.kr(bufnum2) / rate.abs;
 
 					// This is a fully open envelope for the duration of the section, 
 					// only useful when the AR envelope is disabled
@@ -71,14 +87,14 @@ Voice {
 					// BufReads of each internal voice
 					var playback1 = BufRd.ar(
 						numChannels: 1,
-						bufnum: bufnum,
+						bufnum: bufnum1,
 						phase: ramp1,
 						loop: loop,
 						interpolation: 4
 					);
 					var playback2 = BufRd.ar(
 						numChannels: 1,
-						bufnum: bufnum,
+						bufnum: bufnum2,
 						phase: ramp2,
 						loop: loop,
 						interpolation: 4

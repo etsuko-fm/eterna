@@ -18,6 +18,7 @@ SampleGraphic = {
     sample_duration = nil,
     sample_selected = false,
     render_slices = false,
+    rec_position = nil, -- position of write head (1 to 64) when recording live input
 }
 
 setmetatable(SampleGraphic, { __index = GraphicBase })
@@ -93,7 +94,14 @@ local function render_instruction()
     screen.level(3)
     screen.font_face(DEFAULT_FONT)
     screen.move(64, 32)
-    screen.text_center("PRESS K2 TO LOAD SAMPLE")
+    screen.text_center("PRESS K3 TO LOAD SAMPLE")
+end
+
+function SampleGraphic:render_write_head(y, h)
+    -- vertical line at the position where live input is being recorded
+    screen.level(15)
+    screen.rect(self.x + self.rec_position - 1, y, 1, h)
+    screen.fill()
 end
 
 function SampleGraphic:render_graphic()
@@ -137,6 +145,12 @@ function SampleGraphic:render_graphic()
         -- render all waveforms; if they're not active,
         -- their .hide property will prevent resource usage
         self.waveforms[i]:render()
+    end
+
+    if self.rec_position then
+        local top = self.waveform_midpoints[1] - scale
+        local bottom = self.waveform_midpoints[self.num_channels] + scale
+        self:render_write_head(top, bottom - top)
     end
 
     if self.render_slices then

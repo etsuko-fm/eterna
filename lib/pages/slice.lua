@@ -73,6 +73,7 @@ function page:action_num_slices(v)
     constrain_max_start(v)
     self.graphic:set("slice_len", 1 / v)
     self.graphic:set("num_slices", v)
+    engine_lib.live_num_slices(v)
     self:update_loop_ranges()
 end
 
@@ -81,13 +82,13 @@ function page:action_slice_start(v)
 end
 
 function page:adjust_num_slices(d)
-    if is_sample_selected() then
+    if has_source() then
         misc_util.adjust_param(d, ID_SAMPLER_NUM_SLICES, controlspec_num_slices.quantum)
     end
 end
 
 function page:adjust_slice_start(d)
-    if is_sample_selected() then
+    if has_source() then
         local p = ID_SAMPLER_SLICE_START
         local max_slices = params:get(ID_SAMPLER_NUM_SLICES)
         local new = util.wrap(params:get(p) + d, 1, max_slices)
@@ -125,7 +126,7 @@ function page:update_graphics_state()
         env_polls[i]:update()
     end
 
-    if is_sample_selected() then
+    if has_source() then
         page.footer:set_value("e2", params:get(ID_SAMPLER_SLICE_START))
         page.footer:set_value("e3", params:get(ID_SAMPLER_NUM_SLICES))
         page.footer:set_value("k2", lfo_enabled == 1 and "ON" or "OFF")
@@ -158,7 +159,6 @@ function page:add_params()
 end
 
 function page:set_sample_duration(v)
-    print("Sample duration: " .. v)
     self.sample_duration = v
     self:update_loop_ranges()
 end

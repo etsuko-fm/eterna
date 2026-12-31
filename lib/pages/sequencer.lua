@@ -179,6 +179,7 @@ function page:run_sequencer()
     while true do
         -- updates playback range of each voice prior to trigger
         clock.sync(1 / TICKS_PER_BEAT)
+        live_input.on_tick(TICKS_PER_BEAT)
         self.seq:advance()
     end
 end
@@ -204,6 +205,7 @@ function start_transport()
     header:set("playback_status", 1)
     if not page.seq.transport_on then
         page.seq.transport_on = true
+        live_input.on_transport_start()
         main_seq_clock_id = clock.run(function() page:run_sequencer() end)
         page.graphic:set("is_playing", true)
         grid_conn:set_transport(true)

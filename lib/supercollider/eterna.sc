@@ -12,6 +12,9 @@ Engine_Eterna : CroneEngine {
   // Buffers
   var bufAmp, waveformBufs, buffers;
 
+  // Live input
+  var liveBuffers, liveRecorder, liveStateBus, livePeakFunc;
+
   *new { arg context, doneCallback;
     ^super.new(context, doneCallback);
   }
@@ -62,6 +65,13 @@ Engine_Eterna : CroneEngine {
     // which channel of the wav is assigned to which voice
     var voiceChannels = Array.fill(6, {|i| nil});
 
+    // Whether voices play live input or the loaded file
+    var isLive = false;
+
+    // Number of live input channels that are divided over the voices (1 = mono, 2 = stereo)
+    var numLiveChannels = 2;
+
+    var getVoiceBuffer;
     var setVoiceParam;
     var setVoiceChannel;
     var updateBuffer;
@@ -91,6 +101,8 @@ Engine_Eterna : CroneEngine {
     postCompControlBuses = Array.fill(2, { Bus.control(s, 1) });
     masterOutControlBuses = Array.fill(2, { Bus.control(s, 1) });
 
+    liveStateBus = Bus.control(s, 3);
+
     voiceParams = Array.fill(6, { |i|
       Dictionary.newFrom(
       [
@@ -108,6 +120,8 @@ Engine_Eterna : CroneEngine {
         \enable_lpg, 0,
         \ampBus, ampBuses[i].index,
         \envBus, envBuses[i].index,
+        \live, 0,
+        \liveStateBus, liveStateBus.index,
         \out, lowpassBus,
         \bufnum, nil, 
       ])
@@ -136,8 +150,20 @@ Engine_Eterna : CroneEngine {
       \out, 0
     ]);
 
+    // Paused until live input is selected; its buffers are set by live_allocate. Comes before the voices in the order of execution.
+    liveRecorder = Synth.newPaused("LiveRecorder", [
+      \inL, context.in_b[0].index,
+      \inR, context.in_b[1].index,
+      \stateBus, liveStateBus.index,
+    ], context.xg, \addToHead);
+
     context.server.sync;
     "Audio routing setup completed".postln;
+
+    // Forward peaks of recorded live input, for visualization
+    livePeakFunc = OSCFunc({ |msg|
+      oscServer.sendMsg('/live_peak', msg[3].asInteger, msg[4], msg[5]);
+    }, '/live_peak', s.addr);
 
     // Receive amplitude batches for visualization
     OSCFunc({ |msg|
@@ -302,12 +328,21 @@ Engine_Eterna : CroneEngine {
         voiceParams[voice].put(param.asSymbol, val);
     };
 
+    getVoiceBuffer = { |voice|
+        // Returns the buffer a voice should play, or nil if there's none
+        if (isLive) {
+            // when mono, both buffers contain the same signal
+            liveBuffers !? { liveBuffers[voice % numLiveChannels] };
+        } {
+            voiceChannels[voice] !? { |channel| buffers[channel] };
+        };
+    };
+
     updateBuffer = { |voice|
-        // Configures a SampleVoice instance with the current buffer matching the voice's assigned channel
-        var channel = voiceChannels[voice];
-        var buffer = buffers[channel];
-        ("Updating buffer for voice" + voice + ": set to channel" + channel + ", buffer" + buffer).postln;
-        setVoiceParam.(voice, \bufnum, buffer);
+        // Configures a SampleVoice instance with the buffer it should play
+        var buffer = getVoiceBuffer.(voice);
+        ("Updating buffer for voice" + voice + ": set to" + buffer).postln;
+        if (buffer.notNil) { setVoiceParam.(voice, \bufnum, buffer) };
     };
 
     voiceCommands.do { |param|
@@ -323,10 +358,9 @@ Engine_Eterna : CroneEngine {
     setVoiceChannel = { |voice, channel|
         // Helper method to convert a channel index to a buffer index, and assign it to a SampleVoice instance
         // bufferIdx is fixed (0-5), bufnum can be variable, assigned by server
-        var buffer = buffers[channel];
-        ("Assigned voice" + voice + "to channel" + channel ++ ", which has buffer" + buffer).postln;
+        ("Assigned voice" + voice + "to channel" + channel).postln;
         voiceChannels[voice] = channel;
-        setVoiceParam.(voice, \buffer, buffer);
+        updateBuffer.(voice);
     };
 
     this.addCommand("voice_channel", "ii", { |msg|
@@ -350,11 +384,11 @@ Engine_Eterna : CroneEngine {
       arg msg;
       var voiceIndex = msg[1]; // voice index
       var channel = voiceChannels[voiceIndex];
-      if (channel.isNil) {
+      if (isLive.not && channel.isNil) {
         ("No channel assigned to voice" + voiceIndex).postln;
       }
       {
-        if (isBufferLoaded[channel]) {
+        if (if (isLive) { liveBuffers.notNil } { isBufferLoaded[channel] }) {
           if (voices[voiceIndex].isPlaying) {
             voices[voiceIndex].set(\t_trig, 1);
           } {
@@ -371,6 +405,41 @@ Engine_Eterna : CroneEngine {
           "buffer still loading, trigger skipped...".postln;
         };
       }
+    });
+
+    // Commands for live input
+    this.addCommand("live_allocate", "f", { |msg|
+      // Allocates buffers for live input, for a maximum length in seconds. Required before live
+      // input can be used. They're separate from the other buffers, so a loaded file remains available.
+      liveBuffers.do(_.free);
+      liveBuffers = Array.fill(2, { Buffer.alloc(s, s.sampleRate * msg[1], 1) });
+      liveRecorder.set(\bufL, liveBuffers[0], \bufR, liveBuffers[1]);
+      if (isLive) {
+        liveRecorder.run(true);
+        6.do { |voice| updateBuffer.(voice) };
+      };
+    });
+    this.addCommand("live_channels", "i", { |msg|
+      // Lets all voices play the loaded file (0), or live input in mono (1) or stereo (2),
+      // starting from their next trigger
+      var numChannels = msg[1].asInteger.clip(0, 2);
+      isLive = numChannels > 0;
+      if (isLive) {
+        numLiveChannels = numChannels;
+        liveRecorder.set(\mono, (numChannels == 1).binaryValue);
+      };
+      liveRecorder.run(isLive && liveBuffers.notNil);
+      6.do { |voice|
+        setVoiceParam.(voice, \live, isLive.binaryValue);
+        updateBuffer.(voice);
+      };
+    });
+    this.addCommand("live_freeze", "i", { |msg| liveRecorder.set(\freeze, msg[1]); });
+    this.addCommand("live_length", "f", { |msg| liveRecorder.set(\length, msg[1]); }); // in seconds
+    this.addCommand("live_num_slices", "i", { |msg| liveRecorder.set(\num_slices, msg[1]); });
+    this.addCommand("live_sync", "f", { |msg|
+      // Moves write head to a position in seconds
+      liveRecorder.set(\sync_pos, msg[1], \t_sync, 1);
     });
 
     // Commands for LPF
@@ -466,6 +535,11 @@ Engine_Eterna : CroneEngine {
     "Freeing up Eterna".postln;
     buffers.do(_.free);
     buffers.free;
+
+    livePeakFunc.free;
+    liveRecorder.free;
+    liveBuffers.do(_.free);
+    liveStateBus.free;
 
     // Audio buses
     "Freeing up audio buses".postln;
